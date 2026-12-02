@@ -7,6 +7,10 @@
     {
       "source": "/r/:handle",
       "destination": "/refer.html"
+    },
+    {
+      "source": "/nvda",
+      "destination": "/nvda.html"
     }
   ],
   "headers": [
@@ -16,6 +20,15 @@
         {
           "key": "Content-Type",
           "value": "application/json"
+        }
+      ]
+    },
+    {
+      "source": "/nvda(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
         }
       ]
     }

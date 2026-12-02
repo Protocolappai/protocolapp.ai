@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NVDA chart read</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0A0A0A">
+<link rel="icon" type="image/png" sizes="32x32" href="/media/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+:root{
+  --surface:#0A0A0A; --panel:#121212; --rule:rgba(255,255,255,0.10);
+  --text:#EFEFEF; --text-2:#9C9C9C;
+  --up:#26A69A; --down:#EF5350;            /* candles */
+  --resistance:#E76624; --support:#338CED; /* the two trendlines */
+  --zone:rgba(255,255,255,0.38); --target:#EFEFEF; --wrong:#9C9C9C;
+  --good:#4ADE80; --warn:#E2B257;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--surface);color:var(--text);font-family:Inter,system-ui,sans-serif;line-height:1.5}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 56px}
+.mono{font-family:'JetBrains Mono',monospace}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:14px}
+h1{font-size:20px;font-weight:700;margin:0}
+.price{font-size:20px;font-weight:600}
+.status{margin-left:auto;font-size:13px;color:var(--text-2);display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--text-2);flex:none}
+.dot.live{background:var(--good)} .dot.stale{background:var(--warn)}
+.read{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:16px 18px;margin-bottom:14px}
+.read .label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-2);margin-bottom:6px}
+.read .say{font-size:18px;font-weight:500}
+.read .daily{font-size:14px;color:var(--text-2);margin-top:8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--text-2);margin:0 2px 8px}
+.key{display:inline-flex;align-items:center;gap:7px}
+.swatch{width:18px;height:0;border-top:2px solid var(--text-2);flex:none}
+.swatch.res{border-color:var(--resistance)} .swatch.sup{border-color:var(--support)}
+.swatch.zone{border-top-style:dashed;border-color:var(--zone)}
+.swatch.target{border-color:var(--target)} .swatch.wrong{border-top-style:dotted;border-color:var(--wrong)}
+#chart{height:520px;border:1px solid var(--rule);border-radius:12px;overflow:hidden;background:var(--panel)}
+@media (max-width:640px){#chart{height:400px}.read .say{font-size:16px}}
+h2{font-size:15px;font-weight:600;margin:26px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{color:var(--text-2);font-weight:500;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+td.n,th.n{text-align:right;font-family:'JetBrains Mono',monospace}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--text-2);margin:8px 0 0}
+.empty{padding:40px 16px;text-align:center;color:var(--text-2)}
+footer{margin-top:30px;font-size:12px;color:var(--text-2);border-top:1px solid var(--rule);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>NVDA <span class="mono" style="font-weight:400;color:var(--text-2);font-size:14px">5-minute chart read</span></h1>
+    <span class="price mono" id="price"></span>
+    <span class="status"><span class="dot" id="dot"></span><span id="status">loading…</span></span>
+  </header>
+
+  <section class="read" aria-live="polite">
+    <div class="label">The read</div>
+    <div class="say" id="say">—</div>
+    <div class="daily" id="daily"></div>
+  </section>
+
+  <div class="legend" aria-label="Legend">
+    <span class="key"><span class="swatch res"></span>resistance line (through the last two swing highs)</span>
+    <span class="key"><span class="swatch sup"></span>support line (through the last two swing lows)</span>
+    <span class="key"><span class="swatch zone"></span>your zones</span>
+    <span class="key"><span class="swatch target"></span>target</span>
+    <span class="key"><span class="swatch wrong"></span>proves the read wrong</span>
+  </div>
+  <div id="chart" role="img" aria-label="NVDA 5-minute candles with trendlines, zones and the read's target"></div>
+  <p class="note">Times are New York time. H and L mark the swing highs and lows the lines run through.</p>
+
+  <h2>Levels in this read</h2>
+  <div class="scroll"><table id="levels"><thead><tr><th>Level</th><th class="n">Price</th><th>What it is</th></tr></thead><tbody></tbody></table></div>
+
+  <h2>How often has this read been right?</h2>
+  <div class="scroll"><table id="score"><thead><tr><th>Reads scored</th><th class="n">Calls</th><th class="n">Right</th><th class="n">Wrong</th><th class="n">Neither</th><th class="n">Right %</th><th class="n">Blind bet %</th><th class="n">Edge</th></tr></thead><tbody></tbody></table></div>
+  <p class="note" id="score-note"></p>
+
+  <footer>
+    Analysis only. This page describes a chart; it is not investment advice, and nothing is bought or sold on what it says.
+    A read is made from fixed rules on 5-minute candles each time one closes while the market is open.
+  </footer>
+</div>
+
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>
+(function () {
+  'use strict';
+  var css = getComputedStyle(document.documentElement);
+  var C = function (name) { return css.getPropertyValue(name).trim(); };
+  var $ = function (id) { return document.getElementById(id); };
+  var REFRESH_MS = 60000, STALE_SECONDS = 12 * 60;
+  var chart = null, candles = null, lineSeries = [], priceLines = [], lastStamp = null;
+
+  // Lightweight Charts draws times as UTC: shift each stamp so the axis reads New York time.
+  var nyParts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23',
+    year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+  function ny(t) {
+    var p = {};
+    nyParts.formatToParts(new Date(t * 1000)).forEach(function (x) { p[x.type] = +x.value; });
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) / 1000;
+  }
+  function clock(t) {
+    return new Date(t * 1000).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short',
+      month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
+  }
+  var money = function (v) { return v == null ? '—' : v.toFixed(2); };
+
+  function build() {
+    chart = LightweightCharts.createChart($('chart'), {
+      autoSize: true,
+      layout: { background: { color: C('--panel') }, textColor: C('--text-2'), fontFamily: "'JetBrains Mono', monospace" },
+      grid: { vertLines: { color: 'rgba(255,255,255,0.04)' }, horzLines: { color: 'rgba(255,255,255,0.04)' } },
+      rightPriceScale: { borderColor: C('--rule') },
+      timeScale: { borderColor: C('--rule'), timeVisible: true, secondsVisible: false, rightOffset: 2 },
+      crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+    });
+    candles = chart.addCandlestickSeries({ upColor: C('--up'), downColor: C('--down'), borderVisible: false,
+      wickUpColor: C('--up'), wickDownColor: C('--down'), priceLineVisible: false });
+  }
+
+  function draw(d) {
+    if (!chart) build();
+    var step = (d.step_minutes || 5) * 60;
+    var rows = d.candles.map(function (c) { return { time: ny(c[0]), open: c[1], high: c[2], low: c[3], close: c[4] }; });
+    var last = d.candles[d.candles.length - 1][0];
+    // Empty slots after the last candle, so the lines can be carried an hour ahead.
+    var ahead = 0;
+    d.lines.forEach(function (l) { if (l.ahead) ahead = Math.max(ahead, Math.round((l.ahead.t - last) / step)); });
+    for (var k = 1; k <= ahead; k++) rows.push({ time: ny(last) + k * step });
+    candles.setData(rows);
+
+    lineSeries.forEach(function (s) { chart.removeSeries(s); });
+    lineSeries = [];
+    d.lines.forEach(function (l) {
+      var color = C(l.kind === 'resistance' ? '--resistance' : '--support');
+      var s = chart.addLineSeries({ color: color, lineWidth: 2, priceLineVisible: false, lastValueVisible: true,
+        crosshairMarkerVisible: false, title: l.kind });
+      var pts = l.points.map(function (p) { return { time: ny(p.t), value: p.price }; });
+      if (l.ahead) pts.push({ time: ny(last) + Math.round((l.ahead.t - last) / step) * step, value: l.ahead.price });
+      var seen = {};
+      s.setData(pts.filter(function (p) { if (seen[p.time]) return false; seen[p.time] = 1; return true; })
+        .sort(function (a, b) { return a.time - b.time; }));
+      lineSeries.push(s);
+    });
+
+    priceLines.forEach(function (p) { candles.removePriceLine(p); });
+    priceLines = [];
+    var lo = Math.min.apply(null, d.candles.map(function (c) { return c[3]; }));
+    var hi = Math.max.apply(null, d.candles.map(function (c) { return c[2]; }));
+    var pad = (d.atr || (hi - lo)) * 0.6;
+    d.zones.forEach(function (z) {
+      [z[0], z[1]].filter(function (v, i, a) { return a.indexOf(v) === i; }).forEach(function (price) {
+        if (price < lo - pad || price > hi + pad) return;
+        priceLines.push(candles.createPriceLine({ price: price, color: C('--zone'), lineWidth: 1,
+          lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'zone' }));
+      });
+    });
+    if (d.target != null) priceLines.push(candles.createPriceLine({ price: d.target, color: C('--target'), lineWidth: 2,
+      lineStyle: LightweightCharts.LineStyle.Solid, axisLabelVisible: true, title: 'target' }));
+    if (d.invalid != null) priceLines.push(candles.createPriceLine({ price: d.invalid, color: C('--wrong'), lineWidth: 2,
+      lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'wrong' }));
+
+    var first = d.candles[0][0];
+    candles.setMarkers(d.swings.filter(function (s) { return s.t >= first; }).map(function (s) {
+      return { time: ny(s.t), position: s.kind === 'high' ? 'aboveBar' : 'belowBar', color: C('--text-2'),
+               shape: s.kind === 'high' ? 'arrowDown' : 'arrowUp', text: s.kind === 'high' ? 'H' : 'L' };
+    }).sort(function (a, b) { return a.time - b.time; }));
+    if (lastStamp === null) chart.timeScale().fitContent();
+    lastStamp = d.as_of;
+  }
+
+  function row(tbody, cells, numeric) {
+    var tr = document.createElement('tr');
+    cells.forEach(function (text, i) {
+      var td = document.createElement('td');
+      if (numeric.indexOf(i) >= 0) td.className = 'n';
+      td.textContent = text;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  }
+
+  function levels(d) {
+    var body = $('levels').tBodies[0];
+    body.textContent = '';
+    var items = [];
+    if (d.invalid != null) items.push([d.invalid, 'Wrong', 'Through this price the read is wrong']);
+    if (d.target != null) items.push([d.target, 'Target', 'Where the read expects the price to go next (' + (d.bias === 'down' ? 'down' : 'up') + ')']);
+    d.lines.forEach(function (l) {
+      var now = l.points[l.points.length - 1];
+      items.push([now.price, l.kind === 'resistance' ? 'Resistance line' : 'Support line',
+        (l.words || 'the line') + ' through ' + money(l.points[0].price) + ' and ' + money(l.points[1].price) + ', where it is now']);
+    });
+    var near = (d.atr || 5) * 3;
+    d.zones.forEach(function (z) {
+      if (Math.abs((z[0] + z[1]) / 2 - d.price) > near) return;
+      items.push([z[1], 'Your zone', z[0] === z[1] ? 'a line you drew' : money(z[0]) + ' to ' + money(z[1])]);
+    });
+    items.push([d.price, 'Price', 'the last 5-minute close']);
+    items.sort(function (a, b) { return b[0] - a[0]; });
+    items.forEach(function (it) { row(body, [it[1], money(it[0]), it[2]], [1]); });
+  }
+
+  function show(d) {
+    $('price').textContent = '$' + money(d.price);
+    $('say').textContent = d.text || 'no read';
+    $('daily').textContent = d.daily && d.daily.text ? d.daily.text : '';
+    var age = Date.now() / 1000 - d.as_of;
+    var dot = $('dot');
+    dot.className = 'dot';
+    if (d.market === 'open' && age <= STALE_SECONDS) {
+      dot.classList.add('live');
+      $('status').textContent = 'live · read at ' + clock(d.as_of);
+    } else if (d.market === 'open') {
+      dot.classList.add('stale');
+      $('status').textContent = 'no new read since ' + clock(d.as_of) + ' — the bot may be down';
+    } else {
+      $('status').textContent = 'market closed · last read ' + clock(d.as_of);
+    }
+    draw(d);
+    levels(d);
+  }
+
+  function refresh() {
+    fetch('/api/nvda', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || d.empty || d.error || !d.candles) {
+        $('status').textContent = d && d.error ? 'not connected yet: ' + d.error : 'no read has arrived yet';
+        if (!chart) $('chart').innerHTML = '<div class="empty">No read yet. The first one arrives a few minutes after the market opens.</div>';
+        return;
+      }
+      if (!chart) $('chart').textContent = '';
+      show(d);
+    }).catch(function () { $('status').textContent = 'could not load the read; trying again in a minute'; });
+  }
+
+  function score() {
+    fetch('/nvda-score.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).then(function (s) {
+      var body = $('score').tBodies[0];
+      s.rows.forEach(function (r) {
+        var pct = function (v) { return v == null ? '—' : Math.round(v) + '%'; };
+        row(body, [r.name, String(r.calls), String(r.right), String(r.wrong), String(r.neither),
+          pct(r.right_pct) + (r.luck != null ? ' ±' + Math.round(r.luck) : ''), pct(r.blind_pct),
+          r.edge == null ? '—' : (r.edge > 0 ? '+' : r.edge < 0 ? '−' : '') + Math.abs(Math.round(r.edge)) + ' pts'], [1, 2, 3, 4, 5, 6, 7]);
+      });
+      $('score-note').textContent = s.note;
+    }).catch(function () { $('score-note').textContent = 'The score could not be loaded.'; });
+  }
+
+  refresh();
+  score();
+  setInterval(refresh, REFRESH_MS);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+})();
+</script>
+</body>
+</html>

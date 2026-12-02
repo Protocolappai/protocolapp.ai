@@ -1,0 +1,12 @@
+{
+  "as_of": "2026-12-01",
+  "sessions": 100,
+  "span": "13 Jul 2026 – 1 Dec 2026",
+  "rows": [
+    {"name": "New reads, without your zones (the fair test)", "calls": 769, "right": 152, "wrong": 239, "neither": 378, "right_pct": 39, "luck": 5, "blind_pct": 40, "edge": -1},
+    {"name": "— first half (13 Jul – 21 Sep)", "calls": 378, "right": 86, "wrong": 113, "neither": 179, "right_pct": 43, "luck": 7, "blind_pct": 39, "edge": 4},
+    {"name": "— second half (22 Sep – 1 Dec)", "calls": 391, "right": 66, "wrong": 126, "neither": 199, "right_pct": 34, "luck": 7, "blind_pct": 41, "edge": -7},
+    {"name": "New reads, with your zones (drawn afterwards)", "calls": 1002, "right": 207, "wrong": 259, "neither": 536, "right_pct": 44, "luck": 5, "blind_pct": 47, "edge": -2}
+  ],
+  "note": "Scored on NVDA's last 100 sessions (13 Jul – 1 Dec 2026), replayed candle by candle. Right = the target came before the 'wrong' price within an hour. Blind bet = the same distances placed at the same time on other days, with no chart read. So far the read is no better than the blind bet (an edge of −1 point, inside the ±5 of luck), and it was better in the first half and worse in the second. It describes the chart; it has not been shown to predict it."
+}
