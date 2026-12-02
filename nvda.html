@@ -230,7 +230,12 @@ footer{margin-top:30px;font-size:12px;color:var(--text-2);border-top:1px solid v
   }
 
   function refresh() {
-    fetch('/api/nvda', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    // The bot writes each read straight to the Upstash database; this token can only read it.
+    fetch('https://trusted-hawk-234079.upstash.io/get/nvda:latest', {
+      cache: 'no-store',
+      headers: { Authorization: 'Bearer ggAAAAAAA5JfAAIgcDLNyvFk8a-X0EUYiSDy63_1rT26E1vvGSUYq4RdFvyD2g' }
+    }).then(function (r) { return r.json(); }).then(function (u) {
+      var d = u && u.error ? { error: u.error } : (u && u.result ? JSON.parse(u.result) : { empty: true });
       if (!d || d.empty || d.error || !d.candles) {
         $('status').textContent = d && d.error ? 'not connected yet: ' + d.error : 'no read has arrived yet';
         if (!chart) $('chart').innerHTML = '<div class="empty">No read yet. The first one arrives a few minutes after the market opens.</div>';
